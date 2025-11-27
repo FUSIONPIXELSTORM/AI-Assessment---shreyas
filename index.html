@@ -96,27 +96,6 @@
       justify-content: flex-end;
     }
 
-    .role-chip {
-      padding: 8px 14px;
-      border-radius: 999px;
-      background: rgba(15, 23, 42, 0.85);
-      border: 1px solid rgba(148, 163, 184, 0.35);
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      font-size: 12px;
-    }
-
-    .role-dot {
-      width: 9px;
-      height: 9px;
-      border-radius: 999px;
-      background: var(--accent);
-      box-shadow: 0 0 12px rgba(56, 189, 248, 0.9);
-    }
-
-    .role-chip span { font-weight: 600; }
-
     .btn {
       border: none;
       border-radius: 999px;
@@ -155,6 +134,27 @@
 
     .btn:active { transform: translateY(1px) scale(0.99); box-shadow: none; }
     .btn[disabled] { opacity: 0.45; cursor: not-allowed; box-shadow: none; }
+
+    .role-chip {
+      padding: 8px 14px;
+      border-radius: 999px;
+      background: rgba(15, 23, 42, 0.85);
+      border: 1px solid rgba(148, 163, 184, 0.35);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 12px;
+    }
+
+    .role-dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 999px;
+      background: var(--accent);
+      box-shadow: 0 0 12px rgba(56, 189, 248, 0.9);
+    }
+
+    .role-chip span { font-weight: 600; }
 
     .main {
       flex: 1;
@@ -431,8 +431,6 @@
       letter-spacing: 0.06em;
     }
 
-    /* Role overlay */
-
     .role-overlay {
       position: absolute;
       inset: 0;
@@ -556,7 +554,6 @@
     </header>
 
     <div class="main">
-      <!-- Sidebar -->
       <aside class="sidebar">
         <div class="sidebar-title">Folders</div>
         <div class="sidebar-actions">
@@ -569,7 +566,6 @@
         </div>
       </aside>
 
-      <!-- Main content -->
       <section class="content">
         <div class="hero-banner">
           <div class="hero-main-text">WELCOME TO NHCE LIBRARY</div>
@@ -588,18 +584,10 @@
             📂 <span>/</span>
           </div>
           <div class="toolbar-buttons">
-            <button class="btn btn-ghost btn-small" id="btn-add-file">
-              ⬆ Add File
-            </button>
-            <button class="btn btn-ghost btn-small" id="btn-add-link">
-              🔗 Add Link
-            </button>
-            <button class="btn btn-ghost btn-small" id="btn-rename-folder">
-              ✎ Rename Folder
-            </button>
-            <button class="btn btn-danger btn-small" id="btn-delete-folder">
-              🗑 Delete Folder
-            </button>
+            <button class="btn btn-ghost btn-small" id="btn-add-file">⬆ Add File</button>
+            <button class="btn btn-ghost btn-small" id="btn-add-link">🔗 Add Link</button>
+            <button class="btn btn-ghost btn-small" id="btn-rename-folder">✎ Rename Folder</button>
+            <button class="btn btn-danger btn-small" id="btn-delete-folder">🗑 Delete Folder</button>
           </div>
         </div>
 
@@ -618,7 +606,6 @@
       </section>
     </div>
 
-    <!-- Role selection overlay -->
     <div class="role-overlay" id="role-overlay">
       <div class="role-card">
         <div class="role-title">Choose Your Role</div>
@@ -628,18 +615,12 @@
 
         <div class="role-buttons">
           <div class="role-buttons-row">
-            <button class="btn btn-primary" id="choose-librarian">
-              I am the Librarian
-            </button>
-            <button class="btn btn-ghost" id="choose-student">
-              I am a Student
-            </button>
+            <button class="btn btn-primary" id="choose-librarian">I am the Librarian</button>
+            <button class="btn btn-ghost" id="choose-student">I am a Student</button>
           </div>
           <div class="password-row" id="password-row">
             <input type="password" id="password-input" placeholder="Enter librarian password" />
-            <button class="btn btn-primary btn-small" id="confirm-password">
-              Unlock
-            </button>
+            <button class="btn btn-primary btn-small" id="confirm-password">Unlock</button>
           </div>
           <div class="error-text" id="password-error"></div>
         </div>
@@ -647,538 +628,488 @@
     </div>
   </div>
 
-  <!-- hidden file input for local uploads -->
   <input type="file" id="file-input" multiple style="display:none" />
 
   <script>
-    const ROLE = { NONE: "none", LIBRARIAN: "librarian", STUDENT: "student" };
-    let currentRole = ROLE.NONE;
+    document.addEventListener("DOMContentLoaded", function () {
+      const ROLE = { NONE: "none", LIBRARIAN: "librarian", STUDENT: "student" };
+      let currentRole = ROLE.NONE;
 
-    let idCounter = 1;
+      let idCounter = 1;
 
-    const createFolder = (name) => ({
-      id: "f_" + idCounter++,
-      name,
-      type: "folder",
-      children: [],
-    });
-
-    const createFile = (name, fileType, isLocal = false, blobUrl = null) => ({
-      id: "file_" + idCounter++,
-      name,
-      type: "file",
-      fileType,
-      isLocal,
-      blobUrl,
-    });
-
-    const createLink = (name, url) => ({
-      id: "link_" + idCounter++,
-      name,
-      type: "link",
-      url,
-    });
-
-    let rootFolder = createFolder("Root");
-    let currentFolderId = rootFolder.id;
-
-    const STORAGE_KEY = "nhceLibraryState_v2";
-
-    /* ---------- Persistence helpers ---------- */
-
-    function sanitizeLoadedTree(node) {
-      if (!node) return;
-      if (node.type === "file" && node.isLocal) {
-        node.blobUrl = null; // old blob URLs invalid after reload
+      function createFolder(name) {
+        return { id: "f_" + idCounter++, name, type: "folder", children: [] };
       }
-      if (node.children && Array.isArray(node.children)) {
-        node.children.forEach(sanitizeLoadedTree);
+
+      function createFile(name, fileType, isLocal) {
+        return { id: "file_" + idCounter++, name, type: "file", fileType, isLocal: !!isLocal };
       }
-    }
 
-    function saveState() {
-      const state = { rootFolder, currentFolderId, idCounter };
-      try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-      } catch (e) {
-        console.warn("Could not save state:", e);
+      function createLink(name, url) {
+        return { id: "link_" + idCounter++, name, type: "link", url };
       }
-    }
 
-    function loadStateFromLocalStorage() {
-      const raw = localStorage.getItem(STORAGE_KEY);
-      if (!raw) return false;
-      try {
-        const state = JSON.parse(raw);
-        if (!state || !state.rootFolder) return false;
-        rootFolder = state.rootFolder;
-        currentFolderId = state.currentFolderId || rootFolder.id;
-        idCounter = state.idCounter || 1;
-        sanitizeLoadedTree(rootFolder);
-        return true;
-      } catch (e) {
-        console.warn("Could not load state:", e);
-        return false;
-      }
-    }
+      let rootFolder = createFolder("Root");
+      let currentFolderId = rootFolder.id;
 
-    // Encode whole library into hash: #data=...
-    function cloneTreeForShare(node) {
-      const clone = { ...node };
-      if (clone.type === "file" && clone.isLocal) {
-        clone.blobUrl = null; // don't try to share local file data
-      }
-      if (clone.children) {
-        clone.children = clone.children.map(cloneTreeForShare);
-      }
-      return clone;
-    }
+      const STORAGE_KEY = "nhceLibraryState_share_v1";
 
-    function generateShareUrl() {
-      const base = window.location.origin + window.location.pathname;
-      const shareState = {
-        rootFolder: cloneTreeForShare(rootFolder),
-        idCounter,
-      };
-      const json = JSON.stringify(shareState);
-      const encoded = btoa(encodeURIComponent(json));
-      return ${base}#data=${encoded};
-    }
-
-    function loadStateFromHash() {
-      const hash = window.location.hash;
-      if (!hash.startsWith("#data=")) return false;
-      const encoded = hash.slice(6);
-      try {
-        const json = decodeURIComponent(atob(encoded));
-        const state = JSON.parse(json);
-        if (!state || !state.rootFolder) return false;
-        rootFolder = state.rootFolder;
-        currentFolderId = rootFolder.id;
-        idCounter = state.idCounter || 1;
-        sanitizeLoadedTree(rootFolder);
-        // also save to localStorage so refresh keeps it
-        saveState();
-        return true;
-      } catch (e) {
-        console.warn("Could not load from hash:", e);
-        return false;
-      }
-    }
-
-    /* ---------- Tree & grid helpers ---------- */
-
-    function findFolderById(folder, id) {
-      if (folder.id === id) return folder;
-      for (const child of folder.children || []) {
-        if (child.type === "folder") {
-          const found = findFolderById(child, id);
-          if (found) return found;
+      function sanitizeTree(node) {
+        if (!node) return;
+        if (node.children && Array.isArray(node.children)) {
+          node.children.forEach(sanitizeTree);
         }
       }
-      return null;
-    }
 
-    function findParentOfFolder(folder, id) {
-      for (const child of folder.children || []) {
-        if (child.id === id) return folder;
-        if (child.type === "folder") {
-          const found = findParentOfFolder(child, id);
-          if (found) return found;
+      function saveState() {
+        const state = { rootFolder, currentFolderId, idCounter };
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        } catch (e) {
+          console.warn("Could not save state", e);
         }
       }
-      return null;
-    }
 
-    function computePath(folderId) {
-      const path = [];
-      function dfs(node, targetId, stack) {
-        stack.push(node.name);
-        if (node.id === targetId) {
-          path.push(...stack);
+      function loadStateLocal() {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return false;
+        try {
+          const state = JSON.parse(raw);
+          if (!state || !state.rootFolder) return false;
+          rootFolder = state.rootFolder;
+          currentFolderId = state.currentFolderId || rootFolder.id;
+          idCounter = state.idCounter || 1;
+          sanitizeTree(rootFolder);
           return true;
+        } catch (e) {
+          console.warn("Could not load local state", e);
+          return false;
         }
-        for (const child of node.children || []) {
-          if (child.type === "folder") {
-            if (dfs(child, targetId, stack)) return true;
+      }
+
+      function cloneForShare(node) {
+        const copy = { ...node };
+        if (copy.children) {
+          copy.children = copy.children.map(cloneForShare);
+        }
+        return copy;
+      }
+
+      function generateShareUrl() {
+        const base = window.location.origin + window.location.pathname;
+        const shareState = {
+          rootFolder: cloneForShare(rootFolder),
+          idCounter: idCounter
+        };
+        const json = JSON.stringify(shareState);
+        const encoded = btoa(encodeURIComponent(json));
+        return base + "#data=" + encoded;
+      }
+
+      function loadStateFromHash() {
+        const hash = window.location.hash;
+        if (!hash.startsWith("#data=")) return false;
+        const encoded = hash.slice(6);
+        try {
+          const json = decodeURIComponent(atob(encoded));
+          const state = JSON.parse(json);
+          if (!state || !state.rootFolder) return false;
+          rootFolder = state.rootFolder;
+          currentFolderId = rootFolder.id;
+          idCounter = state.idCounter || 1;
+          sanitizeTree(rootFolder);
+          saveState();
+          return true;
+        } catch (e) {
+          console.warn("Could not decode hash data", e);
+          return false;
+        }
+      }
+
+      function findFolderById(folder, id) {
+        if (folder.id === id) return folder;
+        const children = folder.children || [];
+        for (let i = 0; i < children.length; i++) {
+          const c = children[i];
+          if (c.type === "folder") {
+            const found = findFolderById(c, id);
+            if (found) return found;
           }
         }
-        stack.pop();
-        return false;
-      }
-      dfs(rootFolder, folderId, []);
-      return "/" + path.join(" / ");
-    }
-
-    function updateRoleUI() {
-      const label = document.getElementById("role-label");
-      const dot = document.getElementById("role-dot");
-      const isLibrarian = currentRole === ROLE.LIBRARIAN;
-
-      if (isLibrarian) {
-        label.textContent = "Librarian (edit mode)";
-        dot.style.background = "#4ade80";
-        dot.style.boxShadow = "0 0 14px rgba(74,222,128,0.95)";
-      } else if (currentRole === ROLE.STUDENT) {
-        label.textContent = "Student (read only)";
-        dot.style.background = "#facc15";
-        dot.style.boxShadow = "0 0 14px rgba(250,204,21,0.95)";
-      } else {
-        label.textContent = "Select role";
-        dot.style.background = "#38bdf8";
-        dot.style.boxShadow = "0 0 12px rgba(56,189,248,0.9)";
+        return null;
       }
 
-      const editButtons = [
-        "btn-new-folder",
-        "btn-add-file",
-        "btn-add-link",
-        "btn-rename-folder",
-        "btn-delete-folder",
-      ];
-      editButtons.forEach((id) => {
-        const btn = document.getElementById(id);
-        btn.disabled = !isLibrarian;
-      });
-    }
-
-    function renderTree() {
-      const container = document.getElementById("tree-root");
-      container.innerHTML = "";
-
-      function renderNode(folder, parentUl) {
-        const item = document.createElement("li");
-        const div = document.createElement("div");
-        div.className = "tree-item" + (folder.id === currentFolderId ? " active" : "");
-        div.dataset.id = folder.id;
-        div.innerHTML = <span class="icon">📁</span><span>${folder.name}</span>;
-        item.appendChild(div);
-        parentUl.appendChild(item);
-
-        const childrenFolders = (folder.children || []).filter((c) => c.type === "folder");
-        if (childrenFolders.length) {
-          const childUl = document.createElement("ul");
-          childUl.className = "tree-children";
-          item.appendChild(childUl);
-          childrenFolders.forEach((child) => renderNode(child, childUl));
+      function findParentFolder(folder, id) {
+        const children = folder.children || [];
+        for (let i = 0; i < children.length; i++) {
+          const c = children[i];
+          if (c.id === id) return folder;
+          if (c.type === "folder") {
+            const found = findParentFolder(c, id);
+            if (found) return found;
+          }
         }
+        return null;
       }
 
-      renderNode(rootFolder, container);
-    }
-
-    function renderGrid() {
-      const folder = findFolderById(rootFolder, currentFolderId);
-      const gridBody = document.getElementById("grid-body");
-      const badge = document.getElementById("grid-badge");
-      const pathDisplaySpan = document.getElementById("path-display").querySelector("span");
-
-      if (!folder) return;
-      const items = folder.children || [];
-      badge.textContent = ${items.length} item${items.length !== 1 ? "s" : ""};
-      pathDisplaySpan.textContent = computePath(currentFolderId);
-
-      if (!items.length) {
-        gridBody.innerHTML =
-          '<div class="grid-empty">This folder is empty. Librarian can add folders, files, and links here.</div>';
-        return;
+      function computePath(folderId) {
+        const path = [];
+        function dfs(node, targetId, stack) {
+          stack.push(node.name);
+          if (node.id === targetId) {
+            for (let i = 0; i < stack.length; i++) path.push(stack[i]);
+            return true;
+          }
+          const children = node.children || [];
+          for (let i = 0; i < children.length; i++) {
+            const c = children[i];
+            if (c.type === "folder") {
+              if (dfs(c, targetId, stack)) return true;
+            }
+          }
+          stack.pop();
+          return false;
+        }
+        dfs(rootFolder, folderId, []);
+        return "/" + path.join(" / ");
       }
 
-      const wrapper = document.createElement("div");
-      wrapper.className = "grid-list";
+      function updateRoleUI() {
+        const label = document.getElementById("role-label");
+        const dot = document.getElementById("role-dot");
+        const isLibrarian = currentRole === ROLE.LIBRARIAN;
 
-      items.forEach((item) => {
-        const card = document.createElement("div");
-        card.className = "card";
-        card.dataset.id = item.id;
-        card.dataset.type = item.type;
-
-        if (item.type === "folder") {
-          card.innerHTML = `
-            <div class="card-header-row">
-              <div class="card-title">
-                <span class="icon">📁</span>
-                <span title="${item.name}">${item.name}</span>
-              </div>
-            </div>
-            <div class="card-meta">
-              <span>${(item.children || []).length} items</span>
-              <span class="tag-pill">Folder</span>
-            </div>
-          `;
+        if (isLibrarian) {
+          label.textContent = "Librarian (edit mode)";
+          dot.style.background = "#4ade80";
+          dot.style.boxShadow = "0 0 14px rgba(74,222,128,0.95)";
+        } else if (currentRole === ROLE.STUDENT) {
+          label.textContent = "Student (read only)";
+          dot.style.background = "#facc15";
+          dot.style.boxShadow = "0 0 14px rgba(250,204,21,0.95)";
         } else {
-          const isLink = item.type === "link";
-          const labelLeft = isLink
-            ? "Link shortcut"
-            : item.isLocal
-            ? "Local file"
-            : "Virtual file";
-          const tagText = isLink ? "Link" : "File";
-          const icon = "📘"; // book icon
-
-          card.innerHTML = `
-            <div class="card-header-row">
-              <div class="card-title">
-                <span class="icon">${icon}</span>
-                <span title="${item.name}">${item.name}</span>
-              </div>
-            </div>
-            <div class="card-meta">
-              <span>${labelLeft}</span>
-              <span class="tag-pill">${tagText}</span>
-            </div>
-          `;
+          label.textContent = "Select role";
+          dot.style.background = "#38bdf8";
+          dot.style.boxShadow = "0 0 12px rgba(56,189,248,0.9)";
         }
 
-        wrapper.appendChild(card);
-      });
-
-      gridBody.innerHTML = "";
-      gridBody.appendChild(wrapper);
-    }
-
-    /* ---------- Actions ---------- */
-
-    function ensureLibrarian(actionName) {
-      if (currentRole !== ROLE.LIBRARIAN) {
-        alert(Only the librarian can ${actionName}.);
-        return false;
+        const editIds = ["btn-new-folder", "btn-add-file", "btn-add-link", "btn-rename-folder", "btn-delete-folder"];
+        for (let i = 0; i < editIds.length; i++) {
+          const btn = document.getElementById(editIds[i]);
+          if (btn) btn.disabled = !isLibrarian;
+        }
       }
-      return true;
-    }
 
-    function onNewFolder() {
-      if (!ensureLibrarian("create folders")) return;
-      const name = prompt("Enter new folder name:");
-      if (!name) return;
-      const folder = findFolderById(rootFolder, currentFolderId);
-      folder.children.push(createFolder(name));
-      saveState();
-      renderTree();
-      renderGrid();
-    }
+      function renderTree() {
+        const container = document.getElementById("tree-root");
+        container.innerHTML = "";
 
-    function onRenameFolder() {
-      if (!ensureLibrarian("rename folders")) return;
-      if (currentFolderId === rootFolder.id) {
-        alert("Root folder name is fixed.");
-        return;
+        function renderNode(folder, parentUl) {
+          const li = document.createElement("li");
+          const div = document.createElement("div");
+          div.className = "tree-item" + (folder.id === currentFolderId ? " active" : "");
+          div.dataset.id = folder.id;
+          div.innerHTML = '<span class="icon">📁</span><span>' + folder.name + "</span>";
+          li.appendChild(div);
+          parentUl.appendChild(li);
+
+          const childrenFolders = (folder.children || []).filter(function (c) {
+            return c.type === "folder";
+          });
+          if (childrenFolders.length) {
+            const childUl = document.createElement("ul");
+            childUl.className = "tree-children";
+            li.appendChild(childUl);
+            for (let i = 0; i < childrenFolders.length; i++) {
+              renderNode(childrenFolders[i], childUl);
+            }
+          }
+        }
+
+        renderNode(rootFolder, container);
       }
-      const folder = findFolderById(rootFolder, currentFolderId);
-      const newName = prompt("Enter new name for this folder:", folder.name);
-      if (!newName) return;
-      folder.name = newName;
-      saveState();
-      renderTree();
-      renderGrid();
-    }
 
-    function onDeleteFolder() {
-      if (!ensureLibrarian("delete folders")) return;
-      if (currentFolderId === rootFolder.id) {
-        alert("You cannot delete the root folder.");
-        return;
+      function renderGrid() {
+        const folder = findFolderById(rootFolder, currentFolderId);
+        const gridBody = document.getElementById("grid-body");
+        const badge = document.getElementById("grid-badge");
+        const pathSpan = document.getElementById("path-display").querySelector("span");
+
+        if (!folder) return;
+
+        const items = folder.children || [];
+        badge.textContent = items.length + " item" + (items.length === 1 ? "" : "s");
+        pathSpan.textContent = computePath(currentFolderId);
+
+        if (!items.length) {
+          gridBody.innerHTML =
+            '<div class="grid-empty">This folder is empty. Librarian can add folders, files, and links here.</div>';
+          return;
+        }
+
+        const wrapper = document.createElement("div");
+        wrapper.className = "grid-list";
+
+        for (let i = 0; i < items.length; i++) {
+          const item = items[i];
+          const card = document.createElement("div");
+          card.className = "card";
+          card.dataset.id = item.id;
+          card.dataset.type = item.type;
+
+          if (item.type === "folder") {
+            card.innerHTML =
+              '<div class="card-header-row">' +
+              '<div class="card-title"><span class="icon">📁</span><span title="' +
+              item.name +
+              '">' +
+              item.name +
+              "</span></div></div>" +
+              '<div class="card-meta"><span>' +
+              (item.children ? item.children.length : 0) +
+              " items</span><span class=\"tag-pill\">Folder</span></div>";
+          } else {
+            const isLink = item.type === "link";
+            const leftLabel = isLink ? "Link shortcut" : "Virtual file";
+            const tag = isLink ? "Link" : "File";
+            card.innerHTML =
+              '<div class="card-header-row">' +
+              '<div class="card-title"><span class="icon">📘</span><span title="' +
+              item.name +
+              '">' +
+              item.name +
+              "</span></div></div>" +
+              '<div class="card-meta"><span>' +
+              leftLabel +
+              '</span><span class="tag-pill">' +
+              tag +
+              "</span></div>";
+          }
+
+          wrapper.appendChild(card);
+        }
+
+        gridBody.innerHTML = "";
+        gridBody.appendChild(wrapper);
       }
-      if (!confirm("Are you sure you want to delete this folder and all its contents?")) return;
-      const parent = findParentOfFolder(rootFolder, currentFolderId);
-      if (!parent) return;
-      parent.children = parent.children.filter((c) => c.id !== currentFolderId);
-      currentFolderId = rootFolder.id;
-      saveState();
-      renderTree();
-      renderGrid();
-    }
 
-    function guessFileType(name) {
-      const lower = name.toLowerCase();
-      if (lower.endsWith(".pdf")) return "pdf";
-      if (lower.endsWith(".ppt") || lower.endsWith(".pptx")) return "pptx";
-      if (lower.endsWith(".doc") || lower.endsWith(".docx")) return "docx";
-      if (lower.endsWith(".png")) return "png";
-      if (lower.endsWith(".jpg") || lower.endsWith(".jpeg")) return "jpeg";
-      return "file";
-    }
+      function ensureLibrarian(action) {
+        if (currentRole !== ROLE.LIBRARIAN) {
+          alert("Only the librarian can " + action + ".");
+          return false;
+        }
+        return true;
+      }
 
-    function onAddFileUpload() {
-      if (!ensureLibrarian("add local files")) return;
-      const input = document.getElementById("file-input");
-      input.value = "";
-      input.click();
-    }
-
-    function onFileInputChange(e) {
-      const files = Array.from(e.target.files || []);
-      if (!files.length) return;
-      const folder = findFolderById(rootFolder, currentFolderId);
-      files.forEach((file) => {
-        const typeGuess = guessFileType(file.name);
-        const blobUrl = URL.createObjectURL(file);
-        folder.children.push(createFile(file.name, typeGuess, true, blobUrl));
-      });
-      saveState();
-      renderGrid();
-    }
-
-    function onAddLink() {
-      if (!ensureLibrarian("add link shortcuts")) return;
-      const name = prompt('Enter link name (e.g. "CSE Notes Drive")');
-      if (!name) return;
-      const url = prompt("Enter URL (starting with https://)");
-      if (!url) return;
-      const folder = findFolderById(rootFolder, currentFolderId);
-      folder.children.push(createLink(name, url));
-      saveState();
-      renderGrid();
-    }
-
-    function onTreeClick(e) {
-      const item = e.target.closest(".tree-item");
-      if (!item) return;
-      const id = item.dataset.id;
-      if (!id) return;
-      currentFolderId = id;
-      saveState();
-      renderTree();
-      renderGrid();
-    }
-
-    function onGridClick(e) {
-      const card = e.target.closest(".card");
-      if (!card) return;
-      const id = card.dataset.id;
-      const type = card.dataset.type;
-      const folder = findFolderById(rootFolder, currentFolderId);
-      if (!folder) return;
-
-      const item = folder.children.find((c) => c.id === id);
-      if (!item) return;
-
-      if (type === "folder") {
-        currentFolderId = item.id;
+      function onNewFolder() {
+        if (!ensureLibrarian("create folders")) return;
+        const name = prompt("Enter new folder name:");
+        if (!name) return;
+        const folder = findFolderById(rootFolder, currentFolderId);
+        folder.children.push(createFolder(name));
         saveState();
         renderTree();
         renderGrid();
-      } else if (type === "file") {
-        if (item.isLocal && item.blobUrl) {
-          window.open(item.blobUrl, "_blank");
-        } else if (item.isLocal && !item.blobUrl) {
-          alert(
-            "This is a local file entry from a previous session.\nFor security, the browser cannot automatically reload the file after refresh.\n\nYou can re-upload it again using 'Add File'."
+      }
+
+      function onRenameFolder() {
+        if (!ensureLibrarian("rename folders")) return;
+        if (currentFolderId === rootFolder.id) {
+          alert("Root folder name is fixed.");
+          return;
+        }
+        const folder = findFolderById(rootFolder, currentFolderId);
+        const newName = prompt("Enter new name for this folder:", folder.name);
+        if (!newName) return;
+        folder.name = newName;
+        saveState();
+        renderTree();
+        renderGrid();
+      }
+
+      function onDeleteFolder() {
+        if (!ensureLibrarian("delete folders")) return;
+        if (currentFolderId === rootFolder.id) {
+          alert("You cannot delete the root folder.");
+          return;
+        }
+        if (!confirm("Delete this folder and everything inside it?")) return;
+        const parent = findParentFolder(rootFolder, currentFolderId);
+        if (!parent) return;
+        parent.children = (parent.children || []).filter(function (c) {
+          return c.id !== currentFolderId;
+        });
+        currentFolderId = rootFolder.id;
+        saveState();
+        renderTree();
+        renderGrid();
+      }
+
+      function guessFileType(name) {
+        const lower = name.toLowerCase();
+        if (lower.endsWith(".pdf")) return "pdf";
+        if (lower.endsWith(".ppt") || lower.endsWith(".pptx")) return "pptx";
+        if (lower.endsWith(".doc") || lower.endsWith(".docx")) return "docx";
+        if (lower.endsWith(".png")) return "png";
+        if (lower.endsWith(".jpg") || lower.endsWith(".jpeg")) return "jpeg";
+        return "file";
+      }
+
+      function onAddFile() {
+        if (!ensureLibrarian("add files")) return;
+        const name = prompt("Enter file name (e.g. Unit1_Notes.pdf):");
+        if (!name) return;
+        const typeGuess = guessFileType(name);
+        const folder = findFolderById(rootFolder, currentFolderId);
+        folder.children.push(createFile(name, typeGuess, false));
+        saveState();
+        renderGrid();
+      }
+
+      function onAddLink() {
+        if (!ensureLibrarian("add links")) return;
+        const name = prompt('Enter link name (e.g. "CSE Notes Drive")');
+        if (!name) return;
+        const url = prompt("Enter URL (starting with https://)");
+        if (!url) return;
+        const folder = findFolderById(rootFolder, currentFolderId);
+        folder.children.push(createLink(name, url));
+        saveState();
+        renderGrid();
+      }
+
+      function onTreeClick(e) {
+        const item = e.target.closest(".tree-item");
+        if (!item) return;
+        const id = item.dataset.id;
+        if (!id) return;
+        currentFolderId = id;
+        saveState();
+        renderTree();
+        renderGrid();
+      }
+
+      function onGridClick(e) {
+        const card = e.target.closest(".card");
+        if (!card) return;
+        const id = card.dataset.id;
+        const type = card.dataset.type;
+        const folder = findFolderById(rootFolder, currentFolderId);
+        if (!folder) return;
+        const item = (folder.children || []).find(function (c) { return c.id === id; });
+        if (!item) return;
+
+        if (type === "folder") {
+          currentFolderId = item.id;
+          saveState();
+          renderTree();
+          renderGrid();
+        } else if (type === "file") {
+          alert("File: " + item.name + "\n(Static demo – attach real content via Google Drive links.)");
+        } else if (type === "link") {
+          if (item.url) {
+            window.open(item.url, "_blank");
+          } else {
+            alert("This link has no URL saved.");
+          }
+        }
+      }
+
+      function onShareLibrary() {
+        const url = generateShareUrl();
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(url).then(
+            function () { alert("Sharable library link copied to clipboard:\n" + url); },
+            function () { prompt("Sharable link (copy manually):", url); }
           );
         } else {
-          alert(Virtual file: ${item.name}\n(Attach a real file using 'Add File' if needed.));
-        }
-      } else if (type === "link") {
-        if (item.url) {
-          window.open(item.url, "_blank");
-        } else {
-          alert("This link has no URL saved.");
+          prompt("Sharable link (copy manually):", url);
         }
       }
-    }
 
-    function onShareLibrary() {
-      const url = generateShareUrl();
-      if (navigator.clipboard && navigator.clipboard.writeText) {
-        navigator.clipboard.writeText(url).then(
-          () => alert("Sharable library link copied to clipboard:\n" + url),
-          () => prompt("Sharable link (copy manually):", url)
-        );
-      } else {
-        prompt("Sharable link (copy manually):", url);
-      }
-    }
+      function initRoleOverlay() {
+        const overlay = document.getElementById("role-overlay");
+        const chooseLib = document.getElementById("choose-librarian");
+        const chooseStudent = document.getElementById("choose-student");
+        const passwordRow = document.getElementById("password-row");
+        const passwordInput = document.getElementById("password-input");
+        const confirmPassword = document.getElementById("confirm-password");
+        const passwordError = document.getElementById("password-error");
 
-    /* ---------- Role overlay ---------- */
+        chooseLib.addEventListener("click", function () {
+          passwordRow.classList.add("active");
+          passwordInput.value = "";
+          passwordError.textContent = "";
+          passwordInput.focus();
+        });
 
-    function initRoleOverlay() {
-      const overlay = document.getElementById("role-overlay");
-      const chooseLib = document.getElementById("choose-librarian");
-      const chooseStudent = document.getElementById("choose-student");
-      const passwordRow = document.getElementById("password-row");
-      const passwordInput = document.getElementById("password-input");
-      const confirmPassword = document.getElementById("confirm-password");
-      const passwordError = document.getElementById("password-error");
+        function tryUnlock() {
+          const value = passwordInput.value.trim();
+          if (value === "654321") {
+            currentRole = ROLE.LIBRARIAN;
+            overlay.style.display = "none";
+            updateRoleUI();
+          } else {
+            passwordError.textContent = "Incorrect password. Please try again.";
+          }
+        }
 
-      chooseLib.addEventListener("click", () => {
-        passwordRow.classList.add("active");
-        passwordInput.value = "";
-        passwordError.textContent = "";
-        passwordInput.focus();
-      });
+        confirmPassword.addEventListener("click", tryUnlock);
+        passwordInput.addEventListener("keydown", function (e) {
+          if (e.key === "Enter") tryUnlock();
+        });
 
-      function tryUnlock() {
-        const value = passwordInput.value.trim();
-        if (value === "654321") {
-          currentRole = ROLE.LIBRARIAN;
+        chooseStudent.addEventListener("click", function () {
+          currentRole = ROLE.STUDENT;
           overlay.style.display = "none";
           updateRoleUI();
-        } else {
-          passwordError.textContent = "Incorrect password. Please try again.";
-        }
+        });
       }
 
-      confirmPassword.addEventListener("click", tryUnlock);
-      passwordInput.addEventListener("keydown", (e) => {
-        if (e.key === "Enter") tryUnlock();
-      });
+      function initDemoData() {
+        const sem1 = createFolder("Semester 1");
+        const physics = createFolder("Physics");
+        physics.children.push(createFile("Unit1_Notes.pdf", "pdf", false));
+        physics.children.push(createFile("Numericals_Practice.docx", "docx", false));
+        const maths = createFolder("Mathematics");
+        maths.children.push(createFile("Tutorial1_Solutions.pdf", "pdf", false));
+        sem1.children.push(physics, maths);
 
-      chooseStudent.addEventListener("click", () => {
-        currentRole = ROLE.STUDENT;
-        overlay.style.display = "none";
+        const sem2 = createFolder("Semester 2");
+        sem2.children.push(createFile("Syllabus_Overview.pptx", "pptx", false));
+
+        rootFolder.children.push(sem1, sem2);
+      }
+
+      function initEvents() {
+        document.getElementById("btn-new-folder").addEventListener("click", onNewFolder);
+        document.getElementById("btn-rename-folder").addEventListener("click", onRenameFolder);
+        document.getElementById("btn-delete-folder").addEventListener("click", onDeleteFolder);
+        document.getElementById("btn-add-file").addEventListener("click", onAddFile);
+        document.getElementById("btn-add-link").addEventListener("click", onAddLink);
+        document.getElementById("btn-share-library").addEventListener("click", onShareLibrary);
+        document.getElementById("tree-root").addEventListener("click", onTreeClick);
+        document.getElementById("grid-body").addEventListener("click", onGridClick);
+      }
+
+      function init() {
+        const fromHash = loadStateFromHash();
+        if (!fromHash) {
+          const fromLocal = loadStateLocal();
+          if (!fromLocal) {
+            initDemoData();
+            saveState();
+          }
+        }
+        initRoleOverlay();
+        initEvents();
+        renderTree();
+        renderGrid();
         updateRoleUI();
-      });
-    }
-
-    /* ---------- Demo initial structure ---------- */
-
-    function initDemoStructure() {
-      const semester1 = createFolder("Semester 1");
-      const physics = createFolder("Physics");
-      physics.children.push(createFile("Unit1_Notes.pdf", "pdf", false, null));
-      physics.children.push(createFile("Numericals_Practice.docx", "docx", false, null));
-      const maths = createFolder("Mathematics");
-      maths.children.push(createFile("Tutorial1_Solutions.pdf", "pdf", false, null));
-      semester1.children.push(physics, maths);
-
-      const semester2 = createFolder("Semester 2");
-      semester2.children.push(createFile("Syllabus_Overview.pptx", "pptx", false, null));
-
-      rootFolder.children.push(semester1, semester2);
-    }
-
-    /* ---------- Init ---------- */
-
-    function initEvents() {
-      document.getElementById("btn-new-folder").addEventListener("click", onNewFolder);
-      document.getElementById("btn-rename-folder").addEventListener("click", onRenameFolder);
-      document.getElementById("btn-delete-folder").addEventListener("click", onDeleteFolder);
-      document.getElementById("btn-add-file").addEventListener("click", onAddFileUpload);
-      document.getElementById("btn-add-link").addEventListener("click", onAddLink);
-      document.getElementById("btn-share-library").addEventListener("click", onShareLibrary);
-      document.getElementById("tree-root").addEventListener("click", onTreeClick);
-      document.getElementById("grid-body").addEventListener("click", onGridClick);
-      document.getElementById("file-input").addEventListener("change", onFileInputChange);
-    }
-
-    function init() {
-      const loadedFromHash = loadStateFromHash();
-      if (!loadedFromHash) {
-        const loadedLocal = loadStateFromLocalStorage();
-        if (!loadedLocal) {
-          initDemoStructure();
-          saveState();
-        }
       }
 
-      initRoleOverlay();
-      initEvents();
-      renderTree();
-      renderGrid();
-      updateRoleUI();
-    }
-
-    window.addEventListener("DOMContentLoaded", init);
+      init();
+    });
   </script>
 </body>
 </html>
